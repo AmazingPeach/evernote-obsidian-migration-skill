@@ -15,4 +15,12 @@ python3 scripts/set_note_times.py "output/vault/Evernote Import" --timezone loca
 python3 scripts/validate_obsidian_migration.py output/vault "Evernote Import" --normalize-frontmatter-time --timezone local
 ```
 
+Expected final validation includes:
+
+```text
+md_files 1
+attachment_links 2
+problems 0
+```
+
 Do not test with private notes inside the repository.

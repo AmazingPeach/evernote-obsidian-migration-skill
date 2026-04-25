@@ -15,4 +15,10 @@ Recommended scan:
 rg -n "token|secret|password|api[_-]?key|/Users/|iCloud|Mobile Documents|wechat|weixin|slack|discord|telegram" .
 ```
 
+Recommended history scan before making a repository public:
+
+```bash
+git grep -n -I -E "token|secret|password|api[_-]?key|/Users/|iCloud|Mobile Documents|sk-|ghp_|github_pat|Bearer" $(git rev-list --all)
+```
+
 Use synthetic examples only.

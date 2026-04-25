@@ -9,9 +9,9 @@ available. It preserves title and selected metadata as frontmatter.
 from __future__ import annotations
 
 import html
+import argparse
 import re
 import shutil
-import sys
 import urllib.parse
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -96,6 +96,17 @@ def build_local_target(raw_value: str, resource_targets: dict[str, str]) -> str:
 
 def is_vault_link(value: str) -> bool:
     return bool(value) and not is_url(value) and not value.startswith("/")
+
+
+def unique_directory(path: Path) -> Path:
+    if not path.exists():
+        return path
+    n = 2
+    while True:
+        candidate = path.with_name(f"{path.name}-{n}")
+        if not candidate.exists():
+            return candidate
+        n += 1
 
 
 def inline_markdown(elem: ET.Element, resource_targets: dict[str, str]) -> str:
@@ -270,7 +281,13 @@ def soup_body_to_markdown(body: Tag, resource_targets: dict[str, str]) -> str:
     return "\n\n".join(block for block in blocks if block.strip())
 
 
-def copy_resources(src: Path, out_dir: Path, asset_root: Path | None, vault_root: Path | None) -> dict[str, str]:
+def copy_resources(
+    src: Path,
+    out_dir: Path,
+    asset_root: Path | None,
+    vault_root: Path | None,
+    overwrite_existing: bool,
+) -> dict[str, str]:
     resource_dir = src.with_suffix(src.suffix + ".resources")
     if not resource_dir.exists():
         resource_dir = src.parent / f"{src.stem}.resources"
@@ -280,7 +297,10 @@ def copy_resources(src: Path, out_dir: Path, asset_root: Path | None, vault_root
     target_parent.mkdir(parents=True, exist_ok=True)
     target = target_parent / sanitize_filename(resource_dir.name)
     if target.exists():
-        shutil.rmtree(target)
+        if overwrite_existing:
+            shutil.rmtree(target)
+        else:
+            target = unique_directory(target)
     shutil.copytree(resource_dir, target)
     for path in sorted(target.rglob("*"), key=lambda item: len(item.parts), reverse=True):
         sanitized = sanitize_filename(path.name)
@@ -308,7 +328,7 @@ def convert_file(src: Path, out_dir: Path, asset_root: Path | None, vault_root: 
     root = parse_html(src)
     title = root.findtext("./head/title") or src.stem
     meta = get_meta(root)
-    resource_targets = copy_resources(src, out_dir, asset_root, vault_root)
+    resource_targets = copy_resources(src, out_dir, asset_root, vault_root, overwrite_existing=False)
     body = root.find("./body")
     body_md = body_to_markdown(body, resource_targets) if body is not None else ""
 
@@ -347,12 +367,13 @@ def convert_file_soup(
     asset_root: Path | None,
     vault_root: Path | None,
     used_paths: set[Path],
+    overwrite_existing: bool,
 ) -> Path:
     raw = src.read_text(encoding="utf-8", errors="ignore")
     soup = BeautifulSoup(raw, "html.parser")
     title = soup.title.get_text("", strip=True) if soup.title else src.stem
     meta = get_soup_meta(soup)
-    resource_targets = copy_resources(src, out_dir, asset_root, vault_root)
+    resource_targets = copy_resources(src, out_dir, asset_root, vault_root, overwrite_existing)
     body = soup.body or soup
     body_md = soup_body_to_markdown(body, resource_targets)
 
@@ -371,14 +392,22 @@ def convert_file_soup(
 
 
 def main() -> int:
-    if len(sys.argv) < 3:
-        print("Usage: import_evernote_html.py <html-or-dir> <output-dir> [asset-root-dir] [vault-root-dir]", file=sys.stderr)
-        return 1
+    parser = argparse.ArgumentParser()
+    parser.add_argument("html_or_dir", help="Evernote HTML file or directory")
+    parser.add_argument("output_dir", help="Obsidian Markdown output directory")
+    parser.add_argument("asset_root_dir", nargs="?", help="Centralized attachment root directory")
+    parser.add_argument("vault_root_dir", nargs="?", help="Obsidian vault root directory")
+    parser.add_argument(
+        "--overwrite-existing-resources",
+        action="store_true",
+        help="Delete and replace an existing copied .resources folder instead of creating a suffixed copy",
+    )
+    args = parser.parse_args()
 
-    src = Path(sys.argv[1])
-    out_dir = Path(sys.argv[2])
-    asset_root = Path(sys.argv[3]) if len(sys.argv) > 3 else None
-    vault_root = Path(sys.argv[4]) if len(sys.argv) > 4 else None
+    src = Path(args.html_or_dir)
+    out_dir = Path(args.output_dir)
+    asset_root = Path(args.asset_root_dir) if args.asset_root_dir else None
+    vault_root = Path(args.vault_root_dir) if args.vault_root_dir else None
     out_dir.mkdir(parents=True, exist_ok=True)
     if asset_root:
         asset_root.mkdir(parents=True, exist_ok=True)
@@ -392,7 +421,14 @@ def main() -> int:
 
     used_paths: set[Path] = set()
     for file in files:
-        output = convert_file_soup(file, out_dir, asset_root, vault_root, used_paths)
+        output = convert_file_soup(
+            file,
+            out_dir,
+            asset_root,
+            vault_root,
+            used_paths,
+            args.overwrite_existing_resources,
+        )
         print(output)
     return 0
 

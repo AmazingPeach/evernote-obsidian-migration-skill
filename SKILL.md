@@ -1,6 +1,6 @@
 ---
 name: evernote-obsidian-migration
-description: Use this skill when migrating notes from Evernote or 印象笔记 to Obsidian, especially when the export format is multi-page HTML with .resources folders, when notes include images, PDFs, or other attachments, or when created/updated times should be preserved. This skill standardizes import into an Obsidian vault while storing attachments in a centralized Documents directory instead of per-note resource folders.
+description: Use this skill when migrating notes from Evernote or 印象笔记 to Obsidian, especially when the export format is multi-page HTML with .resources folders, when notes include images, PDFs, or other attachments, or when created/updated times should be preserved. This skill standardizes import into an Obsidian vault while storing attachments in a centralized attachments directory inside the vault instead of per-note resource folders.
 ---
 
 # Evernote Obsidian Migration
@@ -145,6 +145,7 @@ python3 "scripts/remove_markdown_images.py" "<obsidian-output-dir>"
 ## Important Rules
 
 - Do not delete the original export source folder unless the user explicitly asks.
+- Do not overwrite existing copied resource folders unless the user explicitly asks or passes `--overwrite-existing-resources`.
 - Do not keep attachments inside each Obsidian batch folder by default.
 - Store attachments inside the vault under `<vault>/_attachments/evernote` unless the user wants a different centralized location.
 - Prefer Obsidian wiki-links for vault-internal attachments: `![[...]]` for images and `[[...|label]]` for PDFs/files.

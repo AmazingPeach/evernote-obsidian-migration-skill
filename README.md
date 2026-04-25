@@ -1,10 +1,16 @@
 # Evernote Obsidian Migration
 
-A reusable skill and script set for migrating Evernote or Yinxiang Biji HTML exports into an Obsidian vault.
+A Codex skill and Python script set for migrating Evernote or Yinxiang Biji
+HTML exports into an Obsidian vault.
 
 Created by [AmazingPeach](https://github.com/AmazingPeach).
 
-It focuses on the messy parts that usually break manual migrations:
+## Why This Exists
+
+Evernote to Obsidian migration looks easy until attachments, timestamps, and
+old clipped pages start breaking.
+
+This repository focuses on the messy parts that usually break manual imports:
 
 - HTML exports with one `.html` file per note
 - matching `.resources` attachment folders
@@ -13,6 +19,27 @@ It focuses on the messy parts that usually break manual migrations:
 - frontmatter timestamps and filesystem modified times
 - centralized Obsidian attachments under `<vault>/_attachments/evernote`
 - whole-batch validation before calling the migration done
+
+## 30-Second Test
+
+Run the included synthetic sample before touching a private note archive:
+
+```bash
+pip install -r requirements.txt
+python3 -m py_compile scripts/*.py
+python3 scripts/import_evernote_html.py examples/sample-export "output/vault/Evernote Import" output/vault/_attachments/evernote output/vault
+python3 scripts/postprocess_obsidian_import.py "output/vault/Evernote Import" output/vault/_attachments/evernote output/vault
+python3 scripts/set_note_times.py "output/vault/Evernote Import" --timezone local
+python3 scripts/validate_obsidian_migration.py output/vault "Evernote Import" --normalize-frontmatter-time --timezone local
+```
+
+Expected final validation includes:
+
+```text
+md_files 1
+attachment_links 2
+problems 0
+```
 
 ## Basic Workflow
 
@@ -32,6 +59,15 @@ pip install -r requirements.txt
 ```
 
 The scripts require Python 3.11+ and Beautiful Soup.
+
+## Safety Notes
+
+- The importer does not delete the original Evernote export.
+- Existing copied resource folders are not deleted by default. Repeated imports
+  create a suffixed resource folder instead.
+- Use `--overwrite-existing-resources` only when you intentionally want to
+  replace an existing copied resource folder.
+- Always test on `examples/sample-export` before running a private archive.
 
 ## Known Limitations
 
